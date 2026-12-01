@@ -161,18 +161,24 @@ custom deployment guard, or repository-specific script/test wrapper.
 
 The reusable workflows come from the pinned upstream
 [script-based templates](https://github.com/Azure/enterprise-azure-policy-as-code/tree/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/StarterKit/Pipelines/GitHubActions/templates-ps1-scripts).
-Their only adaptation is reading Azure IDs from the existing environment **variables**
-rather than secrets. The callers adapt the upstream
+They read `AZURE_CLIENT_ID` and `AZURE_TENANT_ID` from GitHub environment **secrets**,
+matching the upstream templates. These IDs are identifiers, not credentials; login
+still uses OIDC without an Entra client secret. The callers adapt the upstream
 [GitHub-flow starter](https://github.com/Azure/enterprise-azure-policy-as-code/blob/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/StarterKit/Pipelines/GitHubActions/GitHub-Flow/epac-dev-workflow.yml)
 for independent dev/test runs, manual-only triggers, repository environment names,
 and explicitly disabled policy/role deployment conditions.
 
-**Deployment is intentionally disabled:** GitHub rejected required environment
-reviewers for this private repository's current billing plan. Both deployment jobs
-have an unconditional `false` condition. Naming an environment does not enforce
-approval. See [approval setup](docs/operations.md#3-enable-deployment-only-after-approvals-are-supported)
+**Deployment is intentionally disabled:** the repository is public so GitHub required
+environment reviewers are available, but the deployment environments still need to
+be protected. Both deployment jobs have an unconditional `false` condition. Naming
+an environment does not enforce approval. See
+[approval setup](docs/operations.md#3-configure-approvals-before-enabling-deployment)
 before changing these conditions. Planning remains available, and no push or merge
 automatically runs these workflows.
+
+Moving identifiers into secrets does not rewrite Git history. Earlier commits still
+contain client/tenant IDs, and the tenant ID remains in the EPAC environment settings
+for direct local script execution. Those identifiers do not grant Azure access.
 
 On the run's **Summary -> Artifacts**, download `plans-dev` or `plans-test` to inspect
 the policy and role JSON plans. These new artifacts are consumed only within their

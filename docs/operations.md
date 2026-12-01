@@ -4,17 +4,23 @@
 
 - Tenant: `4ab847a5-91e5-489b-b943-d47397b011fb`.
 - Entra application: `epac-dec26-github`.
-- Client ID: `4c17cf38-8b49-4d54-be01-4ea99e48d47b`.
-- Service principal object ID: `05f5c0db-38f4-46e9-9e02-f674afd477e7`.
+- Client ID: supplied to Actions through each environment's `AZURE_CLIENT_ID` secret.
 - Owner grants: management groups `dev` and `test` only.
 - No client secret, certificate, or Microsoft Graph application permissions.
 
 GitHub environments: `dev-plan`, `test-plan`, `dev-deploy`, `test-deploy`.
 Each allows the `main` branch only and has `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`
-variables. The workflows use those variables for secretless Azure login.
+environment secrets, matching the official EPAC templates. The superseded variables
+have been removed. GitHub stores the IDs encrypted and masks them in Actions logs;
+Azure login still uses OIDC, not an Entra application client secret.
 The deployment-ready design also references separate `dev-deploy-roles` and
 `test-deploy-roles` environments; these still need to be configured before deployment
-is enabled. See [approval setup](#3-enable-deployment-only-after-approvals-are-supported).
+is enabled. See [approval setup](#3-configure-approvals-before-enabling-deployment).
+
+Client and tenant IDs are identifiers, not credentials. The tenant ID remains in
+[global settings](../Definitions/global-settings.jsonc) for official local script
+execution. Earlier Git history also contains the identifiers; moving the Actions
+configuration to secrets does not remove that history.
 
 The four federated credentials use issuer `https://token.actions.githubusercontent.com`,
 audience `api://AzureADTokenExchange`, and subjects
@@ -22,10 +28,11 @@ audience `api://AzureADTokenExchange`, and subjects
 This repository uses GitHub's immutable-subject format, including owner/repository IDs.
 No PR or wildcard-branch federation is configured.
 
-**GitHub limitation:** this private repository's billing plan rejected required
-environment reviewers and main-branch protection. **Both policy and role deployment
-jobs are explicitly disabled** until required-reviewer support is available and the
-deployment environments are protected. An environment name by itself provides no
+**Approval status:** this repository is now public, making required environment
+reviewers available. The earlier attempts were rejected while it was private.
+**Both policy and role deployment jobs remain explicitly disabled** until the
+deployment environments are protected and verified. Changing visibility does not
+automatically configure reviewers. An environment name by itself provides no
 approval gate. The manual workflows can plan, but cannot currently deploy.
 
 ## 1. Export existing resources together
@@ -170,7 +177,7 @@ does not create identities, grant roles, or change storage settings.
 An authorized future deployment must use a fresh run and review the plan produced
 within that run before approving its deployment stages.
 
-## 3. Enable deployment only after approvals are supported
+## 3. Configure approvals before enabling deployment
 
 **Current state: planning only.** No successful deployment has been performed.
 The old separate plan/deploy mechanism has been removed. There is no custom
@@ -187,12 +194,12 @@ templates it selects the deployment environment, not the planning environment.
 
 Before enabling either environment:
 
-1. Obtain GitHub plan support for required reviewers on this private repository.
-   Do not treat the existing main-only branch rules as approval rules.
+1. Keep required-reviewer support available; the repository is now public for that
+   purpose. Do not treat the existing main-only branch rules as approval rules.
 2. Configure and verify required reviewers on `dev-deploy` and `test-deploy` for
    policy deployment. Create `dev-deploy-roles` and `test-deploy-roles` for separate
    role-stage approval, also restricted to `main`, with required reviewers.
-   Configure each role environment's `AZURE_CLIENT_ID` and `AZURE_TENANT_ID` variables.
+   Configure each role environment's `AZURE_CLIENT_ID` and `AZURE_TENANT_ID` secrets.
    Disable administrator bypass where available if every deployment must be reviewed.
 3. Add Entra federated credentials for the two new role environments using the same
    issuer/audience and immutable-subject pattern documented above. Without those
