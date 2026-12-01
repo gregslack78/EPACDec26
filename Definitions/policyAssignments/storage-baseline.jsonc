@@ -6,13 +6,15 @@
     },
     "assignment": {
         "name": "epac-demo-storage",
-        "displayName": "EPAC demo: storage security audit baseline",
-        "description": "Audit HTTPS-only transfer, TLS 1.2, and disallowed anonymous blob access. No enforcement, managed identity, or remediation."
+        "displayName": "EPAC demo: storage security baseline",
+        "description": "Audit HTTPS-only transfer, TLS 1.2, and anonymous blob access. Deploy blob soft delete with at least 7-day retention using a system-assigned identity and Storage Account Contributor."
     },
     "enforcementMode": "Default",
     "parameters": {
         "effect": "Audit",
-        "minimumTlsVersion": "TLS1_2"
+        "minimumTlsVersion": "TLS1_2",
+        "blobSoftDeleteEffect": "DeployIfNotExists",
+        "blobSoftDeleteRetentionDays": 7
     },
     "scope": {
         "dev": ["/providers/Microsoft.Management/managementGroups/dev"],
@@ -20,7 +22,7 @@
     },
     "nonComplianceMessages": [
         {
-            "message": "Demo audit: storage accounts should require secure transfer and TLS 1.2, with anonymous blob access disabled."
+            "message": "Storage accounts should require secure transfer and TLS 1.2, with anonymous blob access disabled. Standard GPv2 accounts must also enable blob soft delete with at least 7-day retention."
         }
     ]
 }

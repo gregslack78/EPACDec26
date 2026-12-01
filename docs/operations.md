@@ -84,7 +84,7 @@ Commit/push the reviewed content. In GitHub Actions, run **Plan EPAC** from `mai
 select `dev` or `test`, and inspect logs plus the plan artifact.
 Reconcile every proposed deletion before enabling deployment.
 
-The audit-only [sample pack](../README.md#audit-only-sample-pack) now manages policy
+The [sample pack](../README.md#sample-policy-pack) now manages policy
 definitions, initiatives, and assignments. Exemptions remain unmanaged because that
 folder is absent. The workflow also reads the selected management group to verify
 OIDC/Azure connectivity.
@@ -98,6 +98,55 @@ are in `Output\sample-audit-20261201-120934`, with separate `plans-dev` and `pla
 directories and run logs. These are local review evidence, not GitHub workflow artifacts;
 the deployment workflow still requires a successful manual plan run from the same
 main commit. Regenerate plans before any authorized deployment.
+
+### DeployIfNotExists role demo
+
+The storage initiative now also includes
+[deploy-blob-soft-delete.jsonc](../Definitions/policyDefinitions/deploy-blob-soft-delete.jsonc).
+The three existing storage built-ins remain on Audit, while the separate
+`blobSoftDeleteEffect` parameter selects DeployIfNotExists. Retention is seven days
+in both environments. No workspace or external destination is required.
+
+For the demo, inspect these files in each plan artifact:
+
+1. `plans-<environment>\policy-plan.json`: the storage assignment has
+   `identityRequired=true`, `identity.type=SystemAssigned`, and
+   `managedIdentityLocation=eastus2`. Its effective `blobSoftDeleteEffect` is
+   `DeployIfNotExists`; default-matching retention parameters may be omitted by EPAC.
+2. `plans-<environment>\roles-plan.json`: `roleAssignments.added` includes one
+   **Storage Account Contributor** grant to the storage assignment identity, at
+   `/providers/Microsoft.Management/managementGroups/<environment>`.
+3. Before the assignment is deployed, the role plan's `principalId` is `null`.
+   This is expected: the system-assigned identity does not exist yet.
+4. After separate deployment approval, the existing workflow deploys policies and
+   assignments first. Azure creates the identity, then `Deploy-RolesPlan.ps1`
+   resolves its principal ID and creates the planned RBAC grant. No workflow changes
+   are needed to enable the already-wired role stage.
+
+Local read-only plans on December 1, 2026 confirmed four new custom policies, two
+new initiatives, two new assignments, and one added role grant per environment.
+The current plans are under `Output\dev\plans-dev` and `Output\test\plans-test`.
+The governance assignment still has no managed identity. No updates, replacements,
+deletions, or existing role removals were planned. No identity or role was created.
+
+**Review the permission impact:** this role includes storage-account management
+and access to account keys. A management-group grant inherits to its child
+subscriptions; it is broader than a soft-delete-only custom role. Even with no
+subscriptions currently in scope, a deployed grant would apply to future children.
+
+After an authorized deployment and RBAC propagation, successful create/update
+operations on matching Standard GPv2 accounts can trigger the soft-delete deployment.
+A normal compliance scan only marks existing accounts noncompliant; it does not
+remediate them. Existing accounts require a separately approved remediation task,
+which this repository does not create. Seven-day retained deleted blobs can incur
+storage charges. Longer existing retention already meets the existence condition
+and is not intentionally reduced.
+
+These are plan-time checks, not proof of a successful Azure resource deployment.
+No actual DINE execution or remediation has been performed. Generating new plans
+does not create identities, grant roles, change storage settings, or enable deployment
+gates. Use a fresh successful GitHub plan run for the same main commit before any
+authorized deployment.
 
 ## 3. Deploy only when separately authorized
 

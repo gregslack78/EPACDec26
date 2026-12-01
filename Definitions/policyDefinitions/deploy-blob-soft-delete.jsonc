@@ -1,0 +1,113 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-definition-schema.json",
+    "name": "epac-demo-deploy-blob-soft-delete",
+    "properties": {
+        "displayName": "EPAC demo: deploy blob soft delete on standard GPv2 storage accounts",
+        "description": "Enables blob soft delete with at least the configured retention on Standard StorageV2 accounts. DeployIfNotExists requires an assignment managed identity with Storage Account Contributor. Retained deleted blobs can incur storage charges.",
+        "mode": "Indexed",
+        "metadata": {
+            "version": "1.0.0",
+            "category": "Storage"
+        },
+        "parameters": {
+            "effect": {
+                "type": "String",
+                "allowedValues": ["DeployIfNotExists", "AuditIfNotExists", "Disabled"],
+                "defaultValue": "AuditIfNotExists",
+                "metadata": {
+                    "displayName": "Effect"
+                }
+            },
+            "retentionDays": {
+                "type": "Integer",
+                "allowedValues": [7, 14, 30],
+                "defaultValue": 7,
+                "metadata": {
+                    "displayName": "Minimum blob soft-delete retention in days"
+                }
+            }
+        },
+        "policyRule": {
+            "if": {
+                "allOf": [
+                    {
+                        "field": "type",
+                        "equals": "Microsoft.Storage/storageAccounts"
+                    },
+                    {
+                        "field": "kind",
+                        "equals": "StorageV2"
+                    },
+                    {
+                        "field": "Microsoft.Storage/storageAccounts/sku.tier",
+                        "equals": "Standard"
+                    }
+                ]
+            },
+            "then": {
+                "effect": "[parameters('effect')]",
+                "details": {
+                    "type": "Microsoft.Storage/storageAccounts/blobServices",
+                    "name": "[concat(field('name'), '/default')]",
+                    "existenceScope": "ResourceGroup",
+                    "deploymentScope": "ResourceGroup",
+                    "evaluationDelay": "AfterProvisioningSuccess",
+                    "roleDefinitionIds": [
+                        "/providers/Microsoft.Authorization/roleDefinitions/17d1049b-9a84-46fb-8f53-869881c3d3ab"
+                    ],
+                    "existenceCondition": {
+                        "allOf": [
+                            {
+                                "field": "Microsoft.Storage/storageAccounts/blobServices/deleteRetentionPolicy.enabled",
+                                "equals": true
+                            },
+                            {
+                                "field": "Microsoft.Storage/storageAccounts/blobServices/deleteRetentionPolicy.days",
+                                "greaterOrEquals": "[parameters('retentionDays')]"
+                            }
+                        ]
+                    },
+                    "deployment": {
+                        "properties": {
+                            "mode": "Incremental",
+                            "parameters": {
+                                "storageAccountName": {
+                                    "value": "[field('name')]"
+                                },
+                                "retentionDays": {
+                                    "value": "[parameters('retentionDays')]"
+                                }
+                            },
+                            "template": {
+                                "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                                "contentVersion": "1.0.0.0",
+                                "parameters": {
+                                    "storageAccountName": {
+                                        "type": "string"
+                                    },
+                                    "retentionDays": {
+                                        "type": "int",
+                                        "allowedValues": [7, 14, 30]
+                                    }
+                                },
+                                "resources": [
+                                    {
+                                        "type": "Microsoft.Storage/storageAccounts/blobServices",
+                                        "apiVersion": "2023-05-01",
+                                        "name": "[concat(parameters('storageAccountName'), '/default')]",
+                                        "properties": {
+                                            "deleteRetentionPolicy": {
+                                                "enabled": true,
+                                                "days": "[parameters('retentionDays')]"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

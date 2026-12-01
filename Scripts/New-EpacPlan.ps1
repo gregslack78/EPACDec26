@@ -35,7 +35,7 @@ if ($env:GITHUB_STEP_SUMMARY) {
 ## EPAC plan: $PacEnvironmentSelector
 
 Full desired state. **Planning only; nothing deployed.**
-Review the artifact and logs, especially deletions. Audit-only samples still require review of all proposed changes.
+Review the artifact and logs, especially deletions and role grants. DINE controls can modify resources after deployment.
 Deployment requires an explicitly enabled manual workflow using a plan from the same main commit.
 "@ | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 }

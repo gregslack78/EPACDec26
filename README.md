@@ -16,7 +16,7 @@ policy-assignment managed identities. There is no tenant-root deployment.
 
 **No policies have been deployed. The initial local-script export on December 1, 2026
 found no exportable policy resources in dev or test.**
-The repository now includes audit-only samples, described below. With policy folders
+The repository includes audit samples and a blob soft-delete deployment demo, described below. With policy folders
 populated, `full` can delete unmanaged policy resources missing from the repository.
 Review every proposed deletion before deploying.
 Defender for Cloud security/plan assignments are preserved.
@@ -41,14 +41,14 @@ execute these files by path; neither installs nor imports the `EnterprisePolicyA
 module. Only Az modules are pinned in [required-modules.psd1](required-modules.psd1).
 GitHub Actions are commit-pinned; Dependabot proposes action updates.
 
-## Audit-only sample pack
+## Sample policy pack
 
 The same samples target the `dev` and `test` management groups independently:
 
 | Initiative | Controls | Assignment |
 |---|---|---|
 | [Governance audit baseline](Definitions/policySetDefinitions/governance-baseline.jsonc) | Required `Owner` tag on taggable resources; required `CostCenter` tag on resource groups; regional resources in `eastus2`/`westus2` for dev, `eastus2` only for test | [epac-demo-governance](Definitions/policyAssignments/governance-baseline.jsonc) |
-| [Storage security audit baseline](Definitions/policySetDefinitions/storage-baseline.jsonc) | Secure transfer; minimum TLS 1.2; anonymous blob access disabled | [epac-demo-storage](Definitions/policyAssignments/storage-baseline.jsonc) |
+| [Storage security baseline](Definitions/policySetDefinitions/storage-baseline.jsonc) | Audit secure transfer, minimum TLS 1.2, and anonymous blob access; deploy blob soft delete with at least seven-day retention | [epac-demo-storage](Definitions/policyAssignments/storage-baseline.jsonc) |
 
 The governance initiative uses three custom [policy definitions](Definitions/policyDefinitions).
 Tags are audited when missing or empty. The location sample excludes global resources
@@ -62,18 +62,57 @@ Its `dev/` and `test/` children each define their own environment scope and
 `allowedLocations` parameter. Only the matching child produces an assignment for
 the selected PAC environment; the assignment name stays the same in both scopes.
 
-The storage initiative references Microsoft built-ins rather than copying their rules.
+The storage initiative references three Microsoft built-ins rather than copying their rules.
 Definitions and parameters were verified in Azure, with AzAdvertizer as the catalog:
 
 - [Secure transfer](https://www.azadvertizer.net/azpolicyadvertizer/404c3081-a854-4457-ae30-26a93ef643f9.html), pinned to major version 2.
 - [Minimum TLS version](https://www.azadvertizer.net/azpolicyadvertizer/fe83a0eb-a853-422d-aac2-1bffd182c5d0.html), pinned to major version 1.
 - [Anonymous blob access](https://www.azadvertizer.net/azpolicyadvertizer/4fa4b6c0-31ca-4c0d-b10d-24b96f62a751.html), pinned to major version 3. This is not a public-network-access restriction.
 
-All custom policies and both initiatives allow only `Audit` or `Disabled`, defaulting
-to `Audit`. Both assignment files explicitly select `Audit`. `enforcementMode` is
-`Default` so auditing remains active; it does not turn Audit into Deny. These samples
-do not block requests, modify resources, deploy resources, create managed identities,
-or grant roles. Edit the assignment parameters to change the demo tag names or regions.
+The three original custom policies and the built-in storage checks remain on `Audit`.
+Their initiative `effect` parameters allow only `Audit` or `Disabled`. Both assignment
+files explicitly select `Audit` for those controls. `enforcementMode` is `Default`;
+the individual control's effect determines whether it audits or deploys.
+Edit the assignment parameters to change the demo tag names or regions.
+
+### DeployIfNotExists and role-assignment demo
+
+The custom [blob soft-delete policy](Definitions/policyDefinitions/deploy-blob-soft-delete.jsonc)
+is the storage initiative's fourth control. It targets **Standard StorageV2 (GPv2)**
+accounts, not premium accounts, legacy GPv1 accounts, or file-only accounts. It
+deploys the account's existing/default blob-service configuration to enable blob
+soft delete when it is disabled or its retention is below the selected minimum.
+An enabled configuration with longer retention already satisfies the policy.
+It needs no Log Analytics workspace or other destination.
+
+The policy and initiative default this new control to `AuditIfNotExists` for reuse.
+The storage assignment deliberately overrides `blobSoftDeleteEffect` to
+**`DeployIfNotExists`** for both dev and test, with `blobSoftDeleteRetentionDays=7`.
+Supported retention values are 7, 14, and 30 days. This is intentionally **not**
+an audit-only assignment anymore: once deployed, it can configure matching storage
+accounts following successful create/update operations. Existing noncompliant
+accounts require a separately authorized remediation task. Retained deleted blobs
+can incur storage charges.
+
+The policy declares **Storage Account Contributor**
+(`17d1049b-9a84-46fb-8f53-869881c3d3ab`) in `roleDefinitionIds`. EPAC derives a
+system-assigned identity for `epac-demo-storage`, hosted in `eastus2`, and a role
+grant at that assignment's **dev or test management-group scope**. No duplicate
+manual role entry or separately provisioned identity is needed in the assignment file.
+The governance assignment remains audit-only and has no identity.
+
+**Permission warning:** Storage Account Contributor can manage storage accounts
+and retrieve account keys, potentially giving access to their data. Its grant
+inherits to subscriptions beneath the selected management group. This built-in
+role is convenient for demonstrating EPAC role plans, not a least-privilege
+soft-delete-only role. Review the scope and permissions before deployment.
+
+See the [operations walkthrough](docs/operations.md#deployifnotexists-role-demo)
+for the policy-plan/role-plan sequence. This implementation was checked with
+read-only plans; actual resource deployment and remediation have not been tested.
+References: [AzAdvertizer soft-delete example](https://www.azadvertizer.net/azpolicyadvertizer/dcff4ec6-f894-4975-964f-5e41f8db90a3.html),
+[Microsoft blob soft-delete configuration](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-blob-enable),
+and [DeployIfNotExists behavior](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/effect-deploy-if-not-exists).
 
 After deployment, compliance data requires applicable resources under the management
 groups and time for Azure Policy evaluation. The initial export found no subscriptions

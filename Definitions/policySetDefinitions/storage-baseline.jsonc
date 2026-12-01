@@ -2,10 +2,10 @@
     "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-set-definition-schema.json",
     "name": "epac-demo-storage",
     "properties": {
-        "displayName": "EPAC demo: storage security audit baseline",
-        "description": "Groups Microsoft built-in policies to audit secure transfer, minimum TLS version, and anonymous blob access. Does not modify storage accounts or block requests.",
+        "displayName": "EPAC demo: storage security baseline",
+        "description": "Audits secure transfer, minimum TLS version, and anonymous blob access using Microsoft built-ins. A custom blob soft-delete control can deploy the required configuration using a managed identity.",
         "metadata": {
-            "version": "1.0.0",
+            "version": "1.1.0",
             "category": "Storage"
         },
         "parameters": {
@@ -15,6 +15,22 @@
                 "defaultValue": "Audit",
                 "metadata": {
                     "displayName": "Effect"
+                }
+            },
+            "blobSoftDeleteEffect": {
+                "type": "String",
+                "allowedValues": ["DeployIfNotExists", "AuditIfNotExists", "Disabled"],
+                "defaultValue": "AuditIfNotExists",
+                "metadata": {
+                    "displayName": "Blob soft-delete effect"
+                }
+            },
+            "blobSoftDeleteRetentionDays": {
+                "type": "Integer",
+                "allowedValues": [7, 14, 30],
+                "defaultValue": 7,
+                "metadata": {
+                    "displayName": "Minimum blob soft-delete retention in days"
                 }
             },
             "minimumTlsVersion": {
@@ -57,6 +73,18 @@
                 "parameters": {
                     "effect": {
                         "value": "[parameters('effect')]"
+                    }
+                }
+            },
+            {
+                "policyDefinitionReferenceId": "blob-soft-delete",
+                "policyDefinitionName": "epac-demo-deploy-blob-soft-delete",
+                "parameters": {
+                    "effect": {
+                        "value": "[parameters('blobSoftDeleteEffect')]"
+                    },
+                    "retentionDays": {
+                        "value": "[parameters('blobSoftDeleteRetentionDays')]"
                     }
                 }
             }
