@@ -8,32 +8,33 @@
 - Owner grants: management groups `dev` and `test` only.
 - No client secret, certificate, or Microsoft Graph application permissions.
 
-GitHub environments: `dev-plan`, `test-plan`, `dev-deploy`, `test-deploy`.
+GitHub environments: `dev-plan`, `test-plan`, `dev-deploy`, `test-deploy`,
+`dev-deploy-roles`, and `test-deploy-roles`.
 Each allows the `main` branch only and has `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`
 environment secrets, matching the official EPAC templates. The superseded variables
 have been removed. GitHub stores the IDs encrypted and masks them in Actions logs;
 Azure login still uses OIDC, not an Entra application client secret.
-The deployment-ready design also references separate `dev-deploy-roles` and
-`test-deploy-roles` environments; these still need to be configured before deployment
-is enabled. See [approval setup](#3-configure-approvals-before-enabling-deployment).
+The plan environments need no approval. Each policy and role deployment environment
+requires `gregslack78` as its sole reviewer. Administrator bypass is disabled;
+self-approval is allowed so the same user can manually start and approve the demo.
+See the [deployment walkthrough](#3-run-an-approved-deployment).
 
 Client and tenant IDs are identifiers, not credentials. The tenant ID remains in
 [global settings](../Definitions/global-settings.jsonc) for official local script
 execution. Earlier Git history also contains the identifiers; moving the Actions
 configuration to secrets does not remove that history.
 
-The four federated credentials use issuer `https://token.actions.githubusercontent.com`,
+The six federated credentials use issuer `https://token.actions.githubusercontent.com`,
 audience `api://AzureADTokenExchange`, and subjects
 `repo:gregslack78@85254974/EPACDec26@1479500364:environment:<environment-name>`.
 This repository uses GitHub's immutable-subject format, including owner/repository IDs.
 No PR or wildcard-branch federation is configured.
 
-**Approval status:** this repository is now public, making required environment
-reviewers available. The earlier attempts were rejected while it was private.
-**Both policy and role deployment jobs remain explicitly disabled** until the
-deployment environments are protected and verified. Changing visibility does not
-automatically configure reviewers. An environment name by itself provides no
-approval gate. The manual workflows can plan, but cannot currently deploy.
+**Approval status:** this public repository has required-reviewer rules configured
+and verified on all four deployment environments. The manual workflows are enabled
+and pause before policy deployment, then again before role deployment. Approval is
+enforced by the GitHub environment settings, not merely by naming the environments
+in YAML. Keep those protection rules in place.
 
 ## 1. Export existing resources together
 
@@ -105,9 +106,9 @@ After committing/pushing reviewed content, run **EPAC Dev Workflow** or
 artifact under the run's **Summary -> Artifacts**.
 
 The reusable [plan workflow](../.github/workflows/plan.yml) directly invokes the
-official planner. The subsequent policy and role jobs are skipped because their
-conditions currently contain `false`. Reconcile every proposed deletion before
-enabling deployment.
+official planner. The subsequent policy and role jobs require separate environment approvals and
+run only when the plan calls for changes. Reconcile every proposed deletion before
+approving deployment.
 
 The [sample pack](../README.md#sample-policy-pack) now manages policy
 definitions, initiatives, and assignments. Exemptions remain unmanaged because that
@@ -145,8 +146,8 @@ workflow uploads the output directory, its contents include a `plans-dev` or
    `/providers/Microsoft.Management/managementGroups/<environment>`.
 3. Before the assignment is deployed, the role plan's `principalId` is `null`.
    This is expected: the system-assigned identity does not exist yet.
-4. Once deployment has been enabled with working environment approvals, the policy
-   stage deploys definitions, initiatives, and assignments first. Azure creates the
+4. After its environment approval, the policy stage deploys definitions,
+   initiatives, and assignments first. Azure creates the
    identity. The role stage then runs
    [Deploy-RolesPlan.ps1](../Scripts/Deploy/Deploy-RolesPlan.ps1), resolves the principal
    ID, and creates the planned RBAC grant after its separate environment approval.
@@ -174,12 +175,13 @@ and is not intentionally reduced.
 These are plan-time checks, not proof of a successful Azure resource deployment.
 No actual DINE execution or remediation has been performed. Generating new plans
 does not create identities, grant roles, or change storage settings.
-An authorized future deployment must use a fresh run and review the plan produced
-within that run before approving its deployment stages.
+Use a fresh run and review the plan produced within that run before approving its
+deployment stages.
 
-## 3. Configure approvals before enabling deployment
+## 3. Run an approved deployment
 
-**Current state: planning only.** No successful deployment has been performed.
+**Current state: deployment enabled with required approvals.** No successful
+deployment has been performed.
 The old separate plan/deploy mechanism has been removed. There is no custom
 deployment guard, previous-plan-run-ID lookup, acknowledgement field, or
 environment-variable enable/export-review gate.
@@ -192,27 +194,28 @@ artifact from their own run and directly invoke the official local deployment
 scripts. The upstream input name `planGitHubEnvironment` is retained; in deployment
 templates it selects the deployment environment, not the planning environment.
 
-Before enabling either environment:
+Use the [dev](../.github/workflows/epac-dev-workflow.yml) or
+[test](../.github/workflows/epac-test-workflow.yml) caller:
 
-1. Keep required-reviewer support available; the repository is now public for that
-   purpose. Do not treat the existing main-only branch rules as approval rules.
-2. Configure and verify required reviewers on `dev-deploy` and `test-deploy` for
-   policy deployment. Create `dev-deploy-roles` and `test-deploy-roles` for separate
-   role-stage approval, also restricted to `main`, with required reviewers.
-   Configure each role environment's `AZURE_CLIENT_ID` and `AZURE_TENANT_ID` secrets.
-   Disable administrator bypass where available if every deployment must be reviewed.
-3. Add Entra federated credentials for the two new role environments using the same
-   issuer/audience and immutable-subject pattern documented above. Without those
-   credentials their Azure login will fail. No new environments or credentials were
-   created as part of preparing these disabled workflows.
-4. Only after verifying those protections, remove `false &&` from both deployment
-   conditions in the relevant [dev](../.github/workflows/epac-dev-workflow.yml) or
-   [test](../.github/workflows/epac-test-workflow.yml) caller. Keep the upstream
-   plan-change conditions and the role job's dependency on policy deployment.
-   Commit/push the reviewed change; do not enable stages as an approval workaround.
-5. Start a fresh manual run from `main`. Review the newly produced policy and role
-   plans, then approve policy deployment in its environment. After it succeeds,
-   separately approve the role deployment. Both stages consume that run's artifact.
+1. In GitHub Actions, choose **EPAC Dev Workflow** or **EPAC Test Workflow** and
+   **Run workflow** from `main`. Planning runs without an approval.
+2. Review the policy and role plans in the run's `plans-dev` or `plans-test` artifact.
+   The policy deployment job waits on `dev-deploy` or `test-deploy`.
+3. As `gregslack78`, select **Review deployments**, choose that policy environment,
+   and approve only after reviewing scope, deletions, and RBAC impact. The policy
+   stage then creates/updates definitions, initiatives, assignments, and identities.
+4. After policy deployment succeeds, the role job waits on `dev-deploy-roles` or
+   `test-deploy-roles`. Review and separately approve that environment to apply RBAC
+   grants. Both deployment stages consume their own run's artifact.
+
+The role job depends on successful policy deployment so managed identities exist
+before role grants are applied. A stage is skipped when the plan reports no
+corresponding changes. Reject approval if the plan is not acceptable. Do not remove
+reviewer protection or enable administrator bypass to get a run past its approval.
+
+All six environments have Azure client/tenant ID secrets and matching immutable-subject
+OIDC credentials on the existing EPAC app registration. The role environments use
+the same scoped Azure identity, not a new identity or broader Azure permissions.
 
 Dev and test are independent. Avoid overlapping runs for the same PAC environment.
 Artifacts use GitHub's configured default retention; they no longer have a custom
@@ -230,7 +233,8 @@ deploy; Git revert alone changes nothing in Azure.
 Keep the owner ID stable. Update the checked-in EPAC scripts, matching upstream
 schemas, and script-based starter workflows together. Record the reviewed upstream
 version and commit in the [README](../README.md#repository). Preserve this repository's
-environment settings and disabled deployment conditions when refreshing templates.
+environment settings, required-reviewer protection, and deployment ordering when
+refreshing templates.
 There are no custom script wrappers or custom tests. Local runs and Actions both
 invoke the official scripts by path. Local execution requires Az dependencies;
 Actions uses the upstream starter's `azure/powershell` action with `azPSVersion: latest`.

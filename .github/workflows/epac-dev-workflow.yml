@@ -21,8 +21,7 @@ jobs:
   deployPolicy:
     name: Deploy dev Policy Changes
     needs: plan
-    # Disabled until required-reviewer protection is supported and configured.
-    if: ${{ false && needs.plan.outputs.deployPolicyChanges == 'yes' }}
+    if: ${{ needs.plan.outputs.deployPolicyChanges == 'yes' }}
     uses: ./.github/workflows/deploy-policy.yml
     with:
       pacEnvironmentSelector: dev
@@ -34,8 +33,7 @@ jobs:
   deployRoles:
     name: Deploy dev Role Changes
     needs: [plan, deployPolicy]
-    # Disabled until required-reviewer protection is supported and configured.
-    if: ${{ false && needs.plan.outputs.deployRoleChanges == 'yes' }}
+    if: ${{ needs.plan.outputs.deployRoleChanges == 'yes' }}
     uses: ./.github/workflows/deploy-roles.yml
     with:
       pacEnvironmentSelector: dev

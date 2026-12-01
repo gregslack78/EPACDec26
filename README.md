@@ -30,7 +30,7 @@ Defender for Cloud security/plan assignments are preserved.
   their shared dependencies are also included unchanged from upstream.
 - [Schemas](Schemas): official EPAC schemas and upstream license, pinned to v11.5.13.
 - [Workflows](.github/workflows): official script-based reusable workflows and
-  independent manual dev/test callers. Deployment stages are currently disabled.
+  independent manual dev/test callers with environment approvals before deployment.
 - [Operations](docs/operations.md): identity details, export, and demo steps.
 
 EPAC scripts are pinned to v11.5.13 and commit
@@ -148,7 +148,7 @@ To update EPAC, download the `Scripts` directory and license from the official
 [EPAC repository](https://github.com/Azure/enterprise-azure-policy-as-code) at a
 reviewed commit. Update the matching schemas, script-based starter workflows, and
 the version/commit recorded above together, preserving this repository's environment
-configuration and disabled deployment conditions. Generate fresh plans for both
+configuration, environment approvals, and deployment ordering. Generate fresh plans for both
 environments before deploying any updated version.
 
 ## GitHub Actions
@@ -166,15 +166,23 @@ matching the upstream templates. These IDs are identifiers, not credentials; log
 still uses OIDC without an Entra client secret. The callers adapt the upstream
 [GitHub-flow starter](https://github.com/Azure/enterprise-azure-policy-as-code/blob/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/StarterKit/Pipelines/GitHubActions/GitHub-Flow/epac-dev-workflow.yml)
 for independent dev/test runs, manual-only triggers, repository environment names,
-and explicitly disabled policy/role deployment conditions.
+and separate policy/role deployment approval environments.
 
-**Deployment is intentionally disabled:** the repository is public so GitHub required
-environment reviewers are available, but the deployment environments still need to
-be protected. Both deployment jobs have an unconditional `false` condition. Naming
-an environment does not enforce approval. See
-[approval setup](docs/operations.md#3-configure-approvals-before-enabling-deployment)
-before changing these conditions. Planning remains available, and no push or merge
-automatically runs these workflows.
+Deployment is enabled behind required environment approvals:
+
+| Stage | Dev environment | Test environment | Required reviewer |
+|---|---|---|---|
+| Plan | `dev-plan` | `test-plan` | None |
+| Deploy policies and assignments | `dev-deploy` | `test-deploy` | `gregslack78` |
+| Deploy role assignments | `dev-deploy-roles` | `test-deploy-roles` | `gregslack78` |
+
+All six environments are restricted to `main`. The four deployment environments
+require `gregslack78` as the sole reviewer and disallow administrator bypass.
+Self-approval is allowed so the same user can start and approve this solo demo.
+After planning, review the artifact and approve policy deployment; after that
+succeeds, separately approve role deployment. Stages run only when the plan calls
+for changes. See the [walkthrough](docs/operations.md#3-run-an-approved-deployment).
+Pushes and merges do not automatically run these workflows.
 
 Moving identifiers into secrets does not rewrite Git history. Earlier commits still
 contain client/tenant IDs, and the tenant ID remains in the EPAC environment settings
