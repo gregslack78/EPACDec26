@@ -25,21 +25,20 @@ Defender for Cloud security/plan assignments are preserved.
 
 - [Definitions](Definitions/global-settings.jsonc): environment settings, sample
   policy definitions, initiatives, and assignments. No exemptions are managed yet.
-- [Scripts](Scripts): checked-in official EPAC scripts plus repository-specific helpers.
+- [Scripts](Scripts): checked-in official EPAC scripts.
   Official entry points are in [Deploy](Scripts/Deploy) and [Operations](Scripts/Operations);
   their shared dependencies are also included unchanged from upstream.
-  The four scripts directly under `Scripts` are repository-specific: Az dependency
-  installation, definition validation, the read-only plan wrapper, and the deployment gate.
 - [Schemas](Schemas): official EPAC schemas and upstream license, pinned to v11.5.13.
-- [Workflows](.github/workflows): validation, manual planning, and manual deployment.
+- [Workflows](.github/workflows): official script-based reusable workflows and
+  independent manual dev/test callers. Deployment stages are currently disabled.
 - [Operations](docs/operations.md): identity details, export, and demo steps.
 
 EPAC scripts are pinned to v11.5.13 and commit
-`7fdbee25aa99695376773d87d14d1a8d31c7a1e7` in [upstream.psd1](Scripts/upstream.psd1),
+[`7fdbee25aa99695376773d87d14d1a8d31c7a1e7`](https://github.com/Azure/enterprise-azure-policy-as-code/tree/7fdbee25aa99695376773d87d14d1a8d31c7a1e7),
 with the upstream [license](Scripts/LICENSE). Both local runs and GitHub Actions
 execute these files by path; neither installs nor imports the `EnterprisePolicyAsCode`
-module. Only Az modules are pinned in [required-modules.psd1](required-modules.psd1).
-GitHub Actions are commit-pinned; Dependabot proposes action updates.
+module. The workflows use the upstream starter's `azure/powershell` action with
+`azPSVersion: latest`. Dependabot proposes action updates.
 
 ## Sample policy pack
 
@@ -119,24 +118,27 @@ groups and time for Azure Policy evaluation. The initial export found no subscri
 under either group, so an empty compliance view is expected until resources are in scope.
 Creating files and generating plans do not deploy assignments or produce compliance data.
 
-## Local checks and plans
+## Local plans
 
-Use PowerShell 7.4 or newer:
+Use PowerShell 7.4 or newer with `Az.Accounts`, `Az.Resources`, and `Az.ResourceGraph`
+available. If those dependencies are missing, install them from PowerShell Gallery:
 
 ```powershell
-.\Scripts\Test-Definitions.ps1
-.\Tests\Test-Repository.ps1
-
-.\Scripts\Install-Dependencies.ps1
-Connect-AzAccount -Tenant '4ab847a5-91e5-489b-b943-d47397b011fb'
-.\Scripts\New-EpacPlan.ps1 -PacEnvironmentSelector dev
-.\Scripts\New-EpacPlan.ps1 -PacEnvironmentSelector test
+Install-Module Az.Accounts, Az.Resources, Az.ResourceGraph -Scope CurrentUser -Repository PSGallery
 ```
 
-Validation needs no Azure credentials. Plans verify management-group access and run
-the official [Build-DeploymentPlans.ps1](Scripts/Deploy/Build-DeploymentPlans.ps1);
-they do not deploy. Output is ignored by Git. Archive/remove
-the specific previous environment output before planning locally again.
+Run the official planner directly:
+
+```powershell
+Connect-AzAccount -Tenant '4ab847a5-91e5-489b-b943-d47397b011fb'
+.\Scripts\Deploy\Build-DeploymentPlans.ps1 -PacEnvironmentSelector dev -InformationAction Continue
+.\Scripts\Deploy\Build-DeploymentPlans.ps1 -PacEnvironmentSelector test -InformationAction Continue
+```
+
+Plans read Azure and validate definitions using the official
+[Build-DeploymentPlans.ps1](Scripts/Deploy/Build-DeploymentPlans.ps1); they do not
+deploy. Plans are written beneath `Output\plans-dev` and `Output\plans-test`, ignored
+by Git. Use a fresh `-OutputFolder` when retaining earlier plans for comparison.
 
 For exports, use the local [Export-AzPolicyResources.ps1](Scripts/Operations/Export-AzPolicyResources.ps1)
 as shown in the [operations guide](docs/operations.md). Keep exported files separate
@@ -144,20 +146,38 @@ from `Definitions` until reviewed.
 
 To update EPAC, download the `Scripts` directory and license from the official
 [EPAC repository](https://github.com/Azure/enterprise-azure-policy-as-code) at a
-reviewed commit. Replace only the upstream subdirectories, leaving the four
-repository-specific scripts intact. Update `Scripts/upstream.psd1` and the matching
-schemas together, then run the checks above before planning.
+reviewed commit. Update the matching schemas, script-based starter workflows, and
+the version/commit recorded above together, preserving this repository's environment
+configuration and disabled deployment conditions. Generate fresh plans for both
+environments before deploying any updated version.
 
 ## GitHub Actions
 
-1. **Validate** runs on PRs and pushes to main, without Azure login.
-2. **Plan EPAC** runs manually from main; select `dev` or `test` and review logs/artifacts.
-3. **Deploy EPAC** runs manually from main using the reviewed plan run ID for the same
-   commit. It deploys policies first, then managed-identity roles. Dev/test are independent.
+Run **EPAC Dev Workflow** or **EPAC Test Workflow** manually from `main`. Each follows
+the official EPAC GitHub-flow sequence: **Plan -> Deploy Policy -> Deploy Roles**,
+using the checked-in scripts and an artifact from the same workflow run. There is
+no separate deployment workflow, previous-plan-run-ID input, acknowledgement input,
+custom deployment guard, or repository-specific script/test wrapper.
 
-Deployment is disabled. Both environment variables must explicitly be `true`:
-`EPAC_EXPORT_REVIEWED` and `EPAC_DEPLOYMENTS_ENABLED`. The workflow also requires
-`deploy-dev` / `deploy-test` confirmation. No remediation workflow is configured.
+The reusable workflows come from the pinned upstream
+[script-based templates](https://github.com/Azure/enterprise-azure-policy-as-code/tree/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/StarterKit/Pipelines/GitHubActions/templates-ps1-scripts).
+Their only adaptation is reading Azure IDs from the existing environment **variables**
+rather than secrets. The callers adapt the upstream
+[GitHub-flow starter](https://github.com/Azure/enterprise-azure-policy-as-code/blob/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/StarterKit/Pipelines/GitHubActions/GitHub-Flow/epac-dev-workflow.yml)
+for independent dev/test runs, manual-only triggers, repository environment names,
+and explicitly disabled policy/role deployment conditions.
+
+**Deployment is intentionally disabled:** GitHub rejected required environment
+reviewers for this private repository's current billing plan. Both deployment jobs
+have an unconditional `false` condition. Naming an environment does not enforce
+approval. See [approval setup](docs/operations.md#3-enable-deployment-only-after-approvals-are-supported)
+before changing these conditions. Planning remains available, and no push or merge
+automatically runs these workflows.
+
+On the run's **Summary -> Artifacts**, download `plans-dev` or `plans-test` to inspect
+the policy and role JSON plans. These new artifacts are consumed only within their
+own run; older standalone-plan artifacts are not used. No remediation workflow is
+configured.
 
 One secretless OIDC identity has Owner on dev/test only, as requested. This simplifies
 the demo but is broader than EPAC's recommended separate least-privilege identities.

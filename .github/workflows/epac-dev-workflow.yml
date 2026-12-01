@@ -1,0 +1,45 @@
+name: EPAC Dev Workflow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  plan:
+    name: Plan dev
+    uses: ./.github/workflows/plan.yml
+    with:
+      pacEnvironmentSelector: dev
+      planGitHubEnvironment: dev-plan
+      PAC_OUTPUT_FOLDER: ./Output
+      PAC_DEFINITIONS_FOLDER: ./Definitions
+    secrets: inherit
+
+  deployPolicy:
+    name: Deploy dev Policy Changes
+    needs: plan
+    # Disabled until required-reviewer protection is supported and configured.
+    if: ${{ false && needs.plan.outputs.deployPolicyChanges == 'yes' }}
+    uses: ./.github/workflows/deploy-policy.yml
+    with:
+      pacEnvironmentSelector: dev
+      planGitHubEnvironment: dev-deploy
+      PAC_INPUT_FOLDER: ./Output
+      PAC_DEFINITIONS_FOLDER: ./Definitions
+    secrets: inherit
+
+  deployRoles:
+    name: Deploy dev Role Changes
+    needs: [plan, deployPolicy]
+    # Disabled until required-reviewer protection is supported and configured.
+    if: ${{ false && needs.plan.outputs.deployRoleChanges == 'yes' }}
+    uses: ./.github/workflows/deploy-roles.yml
+    with:
+      pacEnvironmentSelector: dev
+      planGitHubEnvironment: dev-deploy-roles
+      PAC_INPUT_FOLDER: ./Output
+      PAC_DEFINITIONS_FOLDER: ./Definitions
+    secrets: inherit
