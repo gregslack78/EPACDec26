@@ -1,0 +1,5 @@
+Output/
+Exports/
+*.log
+*.transcript
+.DS_Store

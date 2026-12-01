@@ -1,0 +1,54 @@
+name: Plan EPAC
+run-name: Plan ${{ inputs.environment }} at ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: PAC environment (planning only)
+        required: true
+        type: choice
+        options: [dev, test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epac-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ inputs.environment }}-plan
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install pinned dependencies
+        shell: pwsh
+        run: ./Scripts/Install-Dependencies.ps1
+      - name: Azure OIDC login
+        uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+          enable-AzPSSession: true
+      - name: Build read-only EPAC plan
+        shell: pwsh
+        env:
+          PAC_ENVIRONMENT: ${{ inputs.environment }}
+        run: ./Scripts/New-EpacPlan.ps1 -PacEnvironmentSelector $env:PAC_ENVIRONMENT
+      - name: Save plan for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: epac-plan-${{ inputs.environment }}-${{ github.run_attempt }}
+          path: Output/${{ inputs.environment }}/
+          if-no-files-found: error
+          retention-days: 7

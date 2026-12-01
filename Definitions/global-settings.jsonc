@@ -1,0 +1,31 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/global-settings-schema.json",
+    "pacOwnerId": "451f6be4-79c3-463f-b32f-97c6e37252d3",
+    "telemetryOptOut": true,
+    "pacEnvironments": [
+        {
+            "pacSelector": "dev",
+            "cloud": "AzureCloud",
+            "tenantId": "4ab847a5-91e5-489b-b943-d47397b011fb",
+            "deploymentRootScope": "/providers/Microsoft.Management/managementGroups/dev",
+            "managedIdentityLocation": "eastus2",
+            "desiredState": {
+                "strategy": "full",
+                "keepDfcSecurityAssignments": true,
+                "keepDfcPlanAssignments": true
+            }
+        },
+        {
+            "pacSelector": "test",
+            "cloud": "AzureCloud",
+            "tenantId": "4ab847a5-91e5-489b-b943-d47397b011fb",
+            "deploymentRootScope": "/providers/Microsoft.Management/managementGroups/test",
+            "managedIdentityLocation": "eastus2",
+            "desiredState": {
+                "strategy": "full",
+                "keepDfcSecurityAssignments": true,
+                "keepDfcPlanAssignments": true
+            }
+        }
+    ]
+}
