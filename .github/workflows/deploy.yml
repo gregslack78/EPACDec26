@@ -68,7 +68,7 @@ jobs:
           path: Output/${{ inputs.environment }}
           run-id: ${{ inputs.plan_run_id }}
           github-token: ${{ github.token }}
-      - name: Install pinned dependencies
+      - name: Install pinned Az modules
         shell: pwsh
         run: ./Scripts/Install-Dependencies.ps1
       - name: Azure OIDC login
@@ -92,10 +92,10 @@ jobs:
           }
           $files = Get-ChildItem -LiteralPath $parameters.InputFolder -Recurse -File
           if ($files.Name -contains 'policy-plan.json') {
-            Deploy-PolicyPlan @parameters -FailOnExemptionError $true
+            & (Join-Path $env:GITHUB_WORKSPACE 'Scripts\Deploy\Deploy-PolicyPlan.ps1') @parameters -FailOnExemptionError $true
           }
           else { Write-Output 'No policy changes in the reviewed plan.' }
           if ($files.Name -contains 'roles-plan.json') {
-            Deploy-RolesPlan @parameters
+            & (Join-Path $env:GITHUB_WORKSPACE 'Scripts\Deploy\Deploy-RolesPlan.ps1') @parameters
           }
           else { Write-Output 'No role changes in the reviewed plan.' }

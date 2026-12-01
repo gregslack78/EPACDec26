@@ -1,0 +1,51 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-definition-schema.json",
+    "name": "epac-demo-audit-locations",
+    "properties": {
+        "displayName": "EPAC demo: audit resource locations",
+        "description": "Audits taggable, regional resources outside the allowed locations. Global resources and resource groups are excluded. Unlike the built-in Allowed locations policy, this sample supports Audit without denying requests.",
+        "mode": "Indexed",
+        "metadata": {
+            "version": "1.0.0",
+            "category": "General"
+        },
+        "parameters": {
+            "allowedLocations": {
+                "type": "Array",
+                "metadata": {
+                    "displayName": "Allowed locations",
+                    "strongType": "location"
+                }
+            },
+            "effect": {
+                "type": "String",
+                "allowedValues": ["Audit", "Disabled"],
+                "defaultValue": "Audit",
+                "metadata": {
+                    "displayName": "Effect"
+                }
+            }
+        },
+        "policyRule": {
+            "if": {
+                "allOf": [
+                    {
+                        "field": "type",
+                        "notEquals": "Microsoft.Resources/subscriptions/resourceGroups"
+                    },
+                    {
+                        "field": "location",
+                        "notEquals": "global"
+                    },
+                    {
+                        "field": "location",
+                        "notIn": "[parameters('allowedLocations')]"
+                    }
+                ]
+            },
+            "then": {
+                "effect": "[parameters('effect')]"
+            }
+        }
+    }
+}

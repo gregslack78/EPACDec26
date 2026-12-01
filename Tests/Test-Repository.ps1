@@ -4,6 +4,42 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$modules = Import-PowerShellDataFile (Join-Path $root 'required-modules.psd1')
+if ($modules.ContainsKey('EnterprisePolicyAsCode')) {
+    throw 'EPAC must run from the checked-in official scripts, not the PowerShell module.'
+}
+$entryPoints = @(
+    'Deploy\Build-DeploymentPlans.ps1'
+    'Deploy\Deploy-PolicyPlan.ps1'
+    'Deploy\Deploy-RolesPlan.ps1'
+    'Operations\Export-AzPolicyResources.ps1'
+)
+foreach ($entryPoint in $entryPoints) {
+    $command = Get-Command (Join-Path $root "Scripts\$entryPoint") -ErrorAction Stop
+    $parameters = if ($entryPoint -eq 'Operations\Export-AzPolicyResources.ps1') {
+        @('DefinitionsRootFolder', 'OutputFolder', 'InputPacSelector', 'ExemptionFiles', 'Interactive')
+    }
+    elseif ($entryPoint -eq 'Deploy\Build-DeploymentPlans.ps1') {
+        @('DefinitionsRootFolder', 'OutputFolder', 'PacEnvironmentSelector')
+    }
+    else {
+        @('DefinitionsRootFolder', 'InputFolder', 'PacEnvironmentSelector')
+    }
+    foreach ($parameter in $parameters) {
+        if (-not $command.Parameters.ContainsKey($parameter)) {
+            throw "Official script $entryPoint is missing parameter $parameter."
+        }
+    }
+}
+& {
+    . (Join-Path $root 'Scripts\Helpers\Add-HelperScripts.ps1')
+    foreach ($selector in @('dev', 'test')) {
+        $environment = Select-PacEnvironment $selector -DefinitionsRootFolder (Join-Path $root 'Definitions') -Interactive $false
+        if ($environment.deploymentRootScope -ne "/providers/Microsoft.Management/managementGroups/$selector") {
+            throw "Local EPAC helpers selected the wrong deployment scope for $selector."
+        }
+    }
+}
 foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Include '*.ps1', '*.psd1') {
     $tokens = $null
     $parseErrors = $null
@@ -42,4 +78,5 @@ try {
 finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }
-Write-Output "PowerShell syntax passed; $($cases.Count + 1) deployment guard cases passed. No Azure operations executed."
+& (Join-Path $PSScriptRoot 'Test-SamplePolicies.ps1')
+Write-Output "Local EPAC entry points and helpers passed for dev/test; PowerShell syntax passed; $($cases.Count + 1) deployment guard cases passed. No Azure operations executed."

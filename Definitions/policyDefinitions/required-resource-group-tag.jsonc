@@ -1,0 +1,54 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-definition-schema.json",
+    "name": "epac-demo-required-rg-tag",
+    "properties": {
+        "displayName": "EPAC demo: audit a required tag on resource groups",
+        "description": "Audits resource groups when the specified tag is missing or empty. Uses All mode so resource groups are evaluated. Does not add tags or block deployments.",
+        "mode": "All",
+        "metadata": {
+            "version": "1.0.0",
+            "category": "Tags"
+        },
+        "parameters": {
+            "tagName": {
+                "type": "String",
+                "metadata": {
+                    "displayName": "Required tag name"
+                }
+            },
+            "effect": {
+                "type": "String",
+                "allowedValues": ["Audit", "Disabled"],
+                "defaultValue": "Audit",
+                "metadata": {
+                    "displayName": "Effect"
+                }
+            }
+        },
+        "policyRule": {
+            "if": {
+                "allOf": [
+                    {
+                        "field": "type",
+                        "equals": "Microsoft.Resources/subscriptions/resourceGroups"
+                    },
+                    {
+                        "anyOf": [
+                            {
+                                "field": "[concat('tags[', parameters('tagName'), ']')]",
+                                "exists": "false"
+                            },
+                            {
+                                "field": "[concat('tags[', parameters('tagName'), ']')]",
+                                "equals": ""
+                            }
+                        ]
+                    }
+                ]
+            },
+            "then": {
+                "effect": "[parameters('effect')]"
+            }
+        }
+    }
+}

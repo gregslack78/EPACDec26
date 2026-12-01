@@ -1,0 +1,26 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-assignment-schema.json",
+    "nodeName": "/demo/storage/",
+    "definitionEntry": {
+        "policySetName": "epac-demo-storage"
+    },
+    "assignment": {
+        "name": "epac-demo-storage",
+        "displayName": "EPAC demo: storage security audit baseline",
+        "description": "Audit HTTPS-only transfer, TLS 1.2, and disallowed anonymous blob access. No enforcement, managed identity, or remediation."
+    },
+    "enforcementMode": "Default",
+    "parameters": {
+        "effect": "Audit",
+        "minimumTlsVersion": "TLS1_2"
+    },
+    "scope": {
+        "dev": ["/providers/Microsoft.Management/managementGroups/dev"],
+        "test": ["/providers/Microsoft.Management/managementGroups/test"]
+    },
+    "nonComplianceMessages": [
+        {
+            "message": "Demo audit: storage accounts should require secure transfer and TLS 1.2, with anonymous blob access disabled."
+        }
+    ]
+}

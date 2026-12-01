@@ -1,0 +1,82 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-set-definition-schema.json",
+    "name": "epac-demo-governance",
+    "properties": {
+        "displayName": "EPAC demo: governance audit baseline",
+        "description": "Groups custom audit-only policies for resource ownership, resource-group cost allocation, and regional placement.",
+        "metadata": {
+            "version": "1.0.0",
+            "category": "General"
+        },
+        "parameters": {
+            "resourceTagName": {
+                "type": "String",
+                "defaultValue": "Owner",
+                "metadata": {
+                    "displayName": "Required resource tag"
+                }
+            },
+            "resourceGroupTagName": {
+                "type": "String",
+                "defaultValue": "CostCenter",
+                "metadata": {
+                    "displayName": "Required resource-group tag"
+                }
+            },
+            "allowedLocations": {
+                "type": "Array",
+                "defaultValue": ["eastus2", "westus2"],
+                "metadata": {
+                    "displayName": "Allowed locations",
+                    "strongType": "location"
+                }
+            },
+            "effect": {
+                "type": "String",
+                "allowedValues": ["Audit", "Disabled"],
+                "defaultValue": "Audit",
+                "metadata": {
+                    "displayName": "Effect"
+                }
+            }
+        },
+        "policyDefinitions": [
+            {
+                "policyDefinitionReferenceId": "resource-owner-tag",
+                "policyDefinitionName": "epac-demo-required-resource-tag",
+                "parameters": {
+                    "tagName": {
+                        "value": "[parameters('resourceTagName')]"
+                    },
+                    "effect": {
+                        "value": "[parameters('effect')]"
+                    }
+                }
+            },
+            {
+                "policyDefinitionReferenceId": "resource-group-cost-center",
+                "policyDefinitionName": "epac-demo-required-rg-tag",
+                "parameters": {
+                    "tagName": {
+                        "value": "[parameters('resourceGroupTagName')]"
+                    },
+                    "effect": {
+                        "value": "[parameters('effect')]"
+                    }
+                }
+            },
+            {
+                "policyDefinitionReferenceId": "allowed-locations",
+                "policyDefinitionName": "epac-demo-audit-locations",
+                "parameters": {
+                    "allowedLocations": {
+                        "value": "[parameters('allowedLocations')]"
+                    },
+                    "effect": {
+                        "value": "[parameters('effect')]"
+                    }
+                }
+            }
+        ]
+    }
+}

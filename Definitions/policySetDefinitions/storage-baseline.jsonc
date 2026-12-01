@@ -1,0 +1,65 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-set-definition-schema.json",
+    "name": "epac-demo-storage",
+    "properties": {
+        "displayName": "EPAC demo: storage security audit baseline",
+        "description": "Groups Microsoft built-in policies to audit secure transfer, minimum TLS version, and anonymous blob access. Does not modify storage accounts or block requests.",
+        "metadata": {
+            "version": "1.0.0",
+            "category": "Storage"
+        },
+        "parameters": {
+            "effect": {
+                "type": "String",
+                "allowedValues": ["Audit", "Disabled"],
+                "defaultValue": "Audit",
+                "metadata": {
+                    "displayName": "Effect"
+                }
+            },
+            "minimumTlsVersion": {
+                "type": "String",
+                "allowedValues": ["TLS1_2"],
+                "defaultValue": "TLS1_2",
+                "metadata": {
+                    "displayName": "Minimum TLS version"
+                }
+            }
+        },
+        "policyDefinitions": [
+            {
+                "policyDefinitionReferenceId": "secure-transfer",
+                "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/404c3081-a854-4457-ae30-26a93ef643f9",
+                "definitionVersion": "2.*.*",
+                "parameters": {
+                    "effect": {
+                        "value": "[parameters('effect')]"
+                    }
+                }
+            },
+            {
+                "policyDefinitionReferenceId": "minimum-tls",
+                "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/fe83a0eb-a853-422d-aac2-1bffd182c5d0",
+                "definitionVersion": "1.*.*",
+                "parameters": {
+                    "effect": {
+                        "value": "[parameters('effect')]"
+                    },
+                    "minimumTlsVersion": {
+                        "value": "[parameters('minimumTlsVersion')]"
+                    }
+                }
+            },
+            {
+                "policyDefinitionReferenceId": "no-anonymous-blob-access",
+                "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/4fa4b6c0-31ca-4c0d-b10d-24b96f62a751",
+                "definitionVersion": "3.*.*",
+                "parameters": {
+                    "effect": {
+                        "value": "[parameters('effect')]"
+                    }
+                }
+            }
+        ]
+    }
+}

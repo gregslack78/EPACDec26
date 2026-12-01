@@ -1,0 +1,43 @@
+{
+    "$schema": "https://raw.githubusercontent.com/Azure/enterprise-azure-policy-as-code/7fdbee25aa99695376773d87d14d1a8d31c7a1e7/Schemas/policy-assignment-schema.json",
+    "nodeName": "/demo/governance/",
+    "definitionEntry": {
+        "policySetName": "epac-demo-governance"
+    },
+    "assignment": {
+        "name": "epac-demo-governance",
+        "displayName": "EPAC demo: governance audit baseline",
+        "description": "Audit Owner tags on resources, CostCenter tags on resource groups, and allowed resource locations. No enforcement or remediation."
+    },
+    "enforcementMode": "Default",
+    "parameters": {
+        "effect": "Audit",
+        "resourceTagName": "Owner",
+        "resourceGroupTagName": "CostCenter"
+    },
+    "nonComplianceMessages": [
+        {
+            "message": "Demo audit: resources need an Owner tag, resource groups need a CostCenter tag, and regional resources should use the locations allowed for this environment."
+        }
+    ],
+    "children": [
+        {
+            "nodeName": "dev/",
+            "parameters": {
+                "allowedLocations": ["eastus2", "westus2"]
+            },
+            "scope": {
+                "dev": ["/providers/Microsoft.Management/managementGroups/dev"]
+            }
+        },
+        {
+            "nodeName": "test/",
+            "parameters": {
+                "allowedLocations": ["eastus2"]
+            },
+            "scope": {
+                "test": ["/providers/Microsoft.Management/managementGroups/test"]
+            }
+        }
+    ]
+}

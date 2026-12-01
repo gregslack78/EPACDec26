@@ -28,21 +28,34 @@ confirmation remain in place. These are demo safeguards, not separation of dutie
 
 ## 1. Export existing resources together
 
-This step is deliberately deferred until we review it together.
+Run the checked-in official exporter, not the `EnterprisePolicyAsCode` module.
+Use a fresh output folder for each run. With `-InputPacSelector '*'`, this
+collects both configured PAC environments (`dev` and `test`).
 
 ```powershell
 .\Scripts\Install-Dependencies.ps1
-Export-AzPolicyResources `
+Connect-AzAccount -Tenant '4ab847a5-91e5-489b-b943-d47397b011fb'
+$output = Join-Path $PWD ("Exports\baseline-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+if (Test-Path -LiteralPath $output) { throw "Export folder already exists: $output" }
+.\Scripts\Operations\Export-AzPolicyResources.ps1 `
     -DefinitionsRootFolder (Join-Path $PWD 'Definitions') `
-    -OutputFolder (Join-Path $PWD 'Exports\initial-baseline') `
+    -OutputFolder $output `
+    -InputPacSelector '*' `
+    -IncludeChildScopes `
+    -IncludeAutoAssigned `
+    -ExemptionFiles json `
     -Interactive $false
 ```
 
-The exporter processes both PAC environments. It deletes/recreates its output
-`Definitions` subdirectory, so use a fresh ignored export folder, never the repo root.
+The exporter processes both PAC environments. Results are under
+`<output>\export\Definitions`, with the ownership CSV alongside that directory.
+It deletes/recreates that output `Definitions` subdirectory, so use a fresh ignored
+export folder, never the repo root. JSON exemptions are requested to match the
+repository validator.
 Review the ownership CSV, environment scopes, duplicates, inherited definitions,
-child-scope definitions, and exemptions. The default exporter excludes Defender-generated
-assignments; this repo explicitly preserves them.
+child-scope definitions, and exemptions. The export explicitly includes child-scope definitions and Defender-generated
+assignments for review; the repository still preserves Defender assignments during
+deployment.
 
 Copy the reviewed `policyDefinitions`, `policySetDefinitions`, `policyAssignments`,
 and `policyExemptions` content into [Definitions](../Definitions), preserving
@@ -52,15 +65,39 @@ The validator supports JSON/JSONC; add CSV support deliberately if needed later.
 
 See the [official export guide](https://azure.github.io/enterprise-azure-policy-as-code/start-extracting-policy-resources/).
 
+### Initial baseline result
+
+The December 1, 2026 export used the checked-in official script with both environments,
+child-scope definitions, auto-assigned assignments, and JSON exemptions enabled.
+Both `dev` and `test` had zero exportable policy definitions, policy set definitions,
+assignments, and exemptions. Each scope tree contained one management group and no
+subscriptions or resource groups. The ownership CSV had no resource rows; only empty
+active-exemption placeholders were generated.
+
+The ignored local snapshot is in `Exports\baseline-20261201-112756`; its `export.log`
+records the run. Nothing was copied into the managed definitions and neither
+deployment gate was enabled.
+
 ## 2. Show a read-only plan
 
 Commit/push the reviewed content. In GitHub Actions, run **Plan EPAC** from `main`,
 select `dev` or `test`, and inspect logs plus the plan artifact.
 Reconcile every proposed deletion before enabling deployment.
 
-Until policy folders exist, EPAC skips those resource types. The workflow separately
-reads the selected management group to verify OIDC/Azure connectivity even when
-there is no policy content to plan.
+The audit-only [sample pack](../README.md#audit-only-sample-pack) now manages policy
+definitions, initiatives, and assignments. Exemptions remain unmanaged because that
+folder is absent. The workflow also reads the selected management group to verify
+OIDC/Azure connectivity.
+
+The initial sample plans were generated locally on December 1, 2026 using the official
+checked-in scripts. Each environment proposed three new custom policies, two new
+initiatives, and two new initiative assignments. Both assignments resolved to Audit,
+including parameters omitted by EPAC because they matched initiative defaults.
+There were no updates, replacements, deletions, or role changes. The ignored results
+are in `Output\sample-audit-20261201-120934`, with separate `plans-dev` and `plans-test`
+directories and run logs. These are local review evidence, not GitHub workflow artifacts;
+the deployment workflow still requires a successful manual plan run from the same
+main commit. Regenerate plans before any authorized deployment.
 
 ## 3. Deploy only when separately authorized
 
@@ -86,6 +123,11 @@ Deployments are not transactional. On failure, inspect Azure state and generate 
 fresh plan. To reverse content, revert through a reviewed change, re-plan, and explicitly
 deploy; Git revert alone changes nothing in Azure.
 
-Keep the owner ID stable. Update module versions and matching upstream schemas together.
+Keep the owner ID stable. Update the checked-in EPAC scripts, their provenance in
+[Scripts/upstream.psd1](../Scripts/upstream.psd1), and matching upstream schemas together.
+The root-level scripts in `Scripts` are repository-specific wrappers; do not overwrite
+them when refreshing official script subdirectories. Local runs and Actions both invoke
+the official scripts by path. Dependency installation installs/imports only the pinned
+Az modules, not the EPAC module.
 Review Dependabot action updates. To revoke automation, remove the federated credentials
 or the two scoped Owner grants; never add a client secret as a workaround.
