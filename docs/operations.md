@@ -16,11 +16,13 @@ and `EPAC_EXPORT_REVIEWED=false`.
 
 The four federated credentials use issuer `https://token.actions.githubusercontent.com`,
 audience `api://AzureADTokenExchange`, and subjects
-`repo:gregslack78/EPACDec26:environment:<environment-name>`.
+`repo:gregslack78@85254974/EPACDec26@1479500364:environment:<environment-name>`.
+This repository uses GitHub's immutable-subject format, including owner/repository IDs.
 No PR or wildcard-branch federation is configured.
 
 **GitHub limitation:** this private repository's billing plan rejected required
-environment reviewers. Proceeding without that approval feature was explicitly approved.
+environment reviewers and main-branch protection. Proceeding without environment
+reviewers was explicitly approved; branch protection also requires a GitHub plan upgrade.
 Manual dispatch, main-only environments, deployment/export gates, and explicit
 confirmation remain in place. These are demo safeguards, not separation of duties.
 
