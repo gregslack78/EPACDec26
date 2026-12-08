@@ -44,7 +44,7 @@ jobs:
           allow-no-subscriptions: true
 
       - name: Deploy Policy
-        uses: azure/powershell@v2
+        uses: azure/powershell@v3
         with:
           inlineScript: 'Scripts/Deploy/Deploy-PolicyPlan.ps1 -PacEnvironmentSelector ${{ inputs.pacEnvironmentSelector }} -InformationAction Continue'
           azPSVersion: "latest"

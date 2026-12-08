@@ -48,7 +48,7 @@ jobs:
           allow-no-subscriptions: true
 
       - name: Plan
-        uses: azure/powershell@v2
+        uses: azure/powershell@v3
         with:
           inlineScript: 'Scripts/Deploy/Build-DeploymentPlans.ps1 -PacEnvironmentSelector ${{ inputs.pacEnvironmentSelector }} -InformationAction Continue'
           azPSVersion: "latest"
